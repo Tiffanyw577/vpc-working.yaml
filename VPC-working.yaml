@@ -1,0 +1,136 @@
+#Added header info,vpc names, and three subnets across AZs
+# Revision 1.1
+# Date 2025-09-28
+
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  VPC VPC-tifwhi6614 in us-west-2 with subnets across at least three AZs.
+
+Metadata:
+  Notes:
+    - Deploy this stack in us-west-2 (Oregon).
+    - Subnets are spread using the first three AZs returned by !GetAZs.
+
+Parameters:
+  VpcCidr:
+    Type: String
+    Default: 10.0.0.0/16
+    Description: CIDR block for the VPC
+
+Resources:
+  VPC:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: !Ref VpcCidr
+      EnableDnsHostnames: true
+      EnableDnsSupport: true
+      Tags:
+        - Key: Name
+          Value: VPC-tifwhi6614
+
+  # Public subnets across 3 distinct AZs
+  PublicSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      CidrBlock: 10.0.0.0/20
+      AvailabilityZone: !Select [0, !GetAZs '']
+      MapPublicIpOnLaunch: true
+      Tags:
+        - Key: Name
+          Value: VPC-tifwhi6614-public-a
+
+  PublicSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      CidrBlock: 10.0.16.0/20
+      AvailabilityZone: !Select [1, !GetAZs '']
+      MapPublicIpOnLaunch: true
+      Tags:
+        - Key: Name
+          Value: VPC-tifwhi6614-public-b
+
+  PublicSubnetC:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      CidrBlock: 10.0.32.0/20
+      AvailabilityZone: !Select [2, !GetAZs '']
+      MapPublicIpOnLaunch: true
+      Tags:
+        - Key: Name
+          Value: VPC-tifwhi6614-public-c
+
+  # (Optional) Internet access scaffolding, in case you need it
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - Key: Name
+          Value: VPC-tifwhi6614-igw
+
+  VPCGatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      InternetGatewayId: !Ref InternetGateway
+      VpcId: !Ref VPC
+
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref VPC
+      Tags:
+        - Key: Name
+          Value: VPC-tifwhi6614-public-rt
+
+  DefaultRouteToInternet:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+    DependsOn: VPCGatewayAttachment
+
+  SubnetAPublicRouteAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnetA
+      RouteTableId: !Ref PublicRouteTable
+
+  SubnetBPublicRouteAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnetB
+      RouteTableId: !Ref PublicRouteTable
+
+  SubnetCPublicRouteAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnetC
+      RouteTableId: !Ref PublicRouteTable
+
+Outputs:
+  VpcId:
+    Description: Created VPC ID
+    Value: !Ref VPC
+    Export:
+      Name: VPC-tifwhi6614-VpcId
+
+  PublicSubnetAId:
+    Description: Subnet A ID
+    Value: !Ref PublicSubnetA
+    Export:
+      Name: VPC-tifwhi6614-PublicSubnetA
+
+  PublicSubnetBId:
+    Description: Subnet B ID
+    Value: !Ref PublicSubnetB
+    Export:
+      Name: VPC-tifwhi6614-PublicSubnetB
+
+  PublicSubnetCId:
+    Description: Subnet C ID
+    Value: !Ref PublicSubnetC
+    Export:
+      Name: VPC-tifwhi6614-PublicSubnetC
